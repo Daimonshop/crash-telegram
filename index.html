@@ -289,7 +289,8 @@ function showTop(){
 
 // اتصال TON Connect پس از تنظیم Manifest
 async function connectWallet(){
- const manifest=location.origin+'/tonconnect-manifest.json';
+ const manifest =
+location.origin + '/crash-telegram/tonconnect-manifest.json';
  try{
   const {TonConnectUI}=await import(
    'https://esm.sh/@tonconnect/ui@2.3.1'
