@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171038">
+<title>Daimon Crash</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171038;color:white;font-family:Arial,sans-serif}
+header{background:#191919;padding:17px;display:flex;justify-content:space-between;align-items:center}
+.balance{background:#080808;padding:12px 18px;border-radius:20px;font-weight:bold}
+button{cursor:pointer;color:white;border:0;font-weight:bold}
+.wallet{background:#8b70ff;padding:12px;border-radius:13px}
+.main{max-width:520px;margin:auto;padding:15px}
+.chips{display:flex;gap:8px;overflow:auto;margin:15px 0}
+.chip{background:#30236b;padding:10px 16px;border-radius:25px;white-space:nowrap}
+.graph{height:270px;background:#120d2e;border-radius:20px;position:relative;overflow:hidden}
+#mult{position:absolute;top:20px;left:15px;font-size:65px;font-weight:900;color:#82baff;z-index:2}
+canvas{width:100%;height:100%}
+.panel{background:linear-gradient(140deg,#352574,#20164e);border:1px solid #55449c;border-radius:22px;padding:13px;margin:15px 0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}
+.head label{display:flex;align-items:center;gap:4px}
+.cash{background:#130d32;border-radius:20px;padding:10px}
+.cash input{width:42px;background:none;color:white;border:0}
+.row{display:grid;grid-template-columns:1fr 105px;gap:8px;margin-top:12px}
+.amount{background:#130d32;border-radius:18px;display:flex;justify-content:space-between;align-items:center;padding:7px}
+.amount button{background:#8870ff;border-radius:15px;padding:10px 14px}
+.amount input{width:80px;background:none;border:0;color:white;text-align:center;font-size:20px}
+.bet{background:linear-gradient(140deg,#bd8aff,#6547e9);border-radius:18px;font-size:18px}
+.bet small{display:block;font-size:12px;font-weight:normal;margin-top:5px}
+.presets{display:flex;gap:5px;margin-top:8px}
+.presets button{background:#40317e;border-radius:18px;padding:8px;flex:1}
+.add{display:block;margin:15px auto;background:#30236d;border:1px solid #6552a7;border-radius:25px;padding:14px 35px}
+.tabs{display:flex;border:1px solid #6552a7;border-radius:25px;overflow:hidden;margin-top:25px}
+.tabs button{flex:1;background:transparent;padding:14px;color:#bdb1ff}
+.tabs .active{background:#51419b;color:white}
+.info{background:#211849;border-radius:15px;padding:15px;margin-top:15px;color:#c6bafa;font-size:13px;line-height:1.8}
+#status{text-align:center;color:#bcb0ff;padding:12px;min-height:35px}
+</style>
+</head>
+<body>
+<header>
+ <b>DAIMON CRASH</b>
+ <div class="balance"><span id="balance">10,000</span> امتیاز</div>
+ <button class="wallet" onclick="connectWallet()">اتصال TON</button>
+</header>
+
+<div class="main">
+ <div class="chips">
+  <span class="chip">×∞</span>
+  <span class="chip">x6.11</span>
+  <span class="chip">x1.29</span>
+  <span class="chip">x1.11</span>
+  <span class="chip">x1.04</span>
+  <span class="chip">x1.06</span>
+ </div>
+
+ <div class="graph">
+  <div id="mult">x1.00</div>
+  <canvas id="chart"></canvas>
+ </div>
+
+ <div style="display:flex;justify-content:space-between;color:#8c80bb;font-size:12px;margin:8px">
+  <span>0s</span><span>5s</span><span id="round">آماده</span>
+ </div>
+
+ <div id="panels"></div>
+
+ <button class="add" onclick="addPanel()">＋ افزودن شرط</button>
+
+ <div class="tabs">
+  <button class="active">دور فعلی</button>
+  <button onclick="showHistory()">شرط‌های من</button>
+  <button onclick="showTop()">برترین‌ها</button>
+ </div>
+
+ <div class="info" id="info">
+  به Daimon Crash خوش آمدی.
+  این نسخه آزمایشی است و با امتیاز مجازی کار می‌کند.
+ </div>
+ <div id="status"></div>
+</div>
+
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+
+let balance=10000;
+let running=false;
+let multiplier=1;
+let crashPoint=2;
+let startTime=0;
+let roundNumber=0;
+let bets=[];
+let history=[];
+
+const $=id=>document.getElementById(id);
+
+function updateBalance(){
+ $('balance').textContent=balance.toLocaleString('en-US');
+}
+function message(t){$('status').textContent=t;}
+
+function addPanel(){
+ const id=Date.now()+Math.random();
+ const panel=document.createElement('div');
+ panel.className='panel';
+ panel.innerHTML=`
+ <div class="head">
+  <label><input type="checkbox" class="auto"> خودکار</label>
+  <label><input type="checkbox" class="autocash"> برداشت خودکار</label>
+  <span class="cash">x <input class="target" type="number" value="2" step=".1"></span>
+ </div>
+ <div class="row">
+  <div>
+   <div class="amount">
+    <button class="minus">−</button>
+    <input class="stake" type="number" value="100" min="1">
+    <button class="plus">+</button>
+   </div>
+   <div class="presets">
+    <button data-value="50">50</button>
+    <button data-value="100">100</button>
+    <button data-value="500">500</button>
+    <button data-value="1000">1000</button>
+   </div>
+  </div>
+  <button class="bet">BET<small>دور بعدی</small></button>
+ </div>
+ `;
+ $('panels').appendChild(panel);
+
+ const stake=panel.querySelector('.stake');
+ panel.querySelector('.minus').onclick=()=>stake.value=Math.max(1,+stake.value-10);
+ panel.querySelector('.plus').onclick=()=>stake.value=+stake.value+10;
+ panel.querySelectorAll('[data-value]').forEach(b=>{
+  b.onclick=()=>stake.value=b.dataset.value;
+ });
+ panel.querySelector('.bet').onclick=()=>placeBet(panel);
+}
+
+function placeBet(panel){
+ const amount=Math.floor(+panel.querySelector('.stake').value);
+ if(!amount||amount<1)return message('مبلغ معتبر وارد کن');
+ if(amount>balance)return message('امتیاز کافی نیست');
+
+ if(running){
+  return message('برای شرط‌بندی منتظر دور بعد باش');
+ }
+
+ balance-=amount;
+ updateBalance();
+
+ bets.push({
+  panel,
+  amount,
+  collected:false
+ });
+
+ message('شرط ثبت شد: '+amount+' امتیاز');
+}
+
+function startRound(){
+ roundNumber++;
+ multiplier=1;
+ crashPoint=+(1.15+Math.random()*4.85).toFixed(2);
+ startTime=performance.now();
+ running=true;
+ $('round').textContent='دور '+roundNumber;
+ message('دور جدید شروع شد');
+ requestAnimationFrame(tick);
+}
+
+function tick(){
+ if(!running)return;
+
+ const seconds=(performance.now()-startTime)/1000;
+ multiplier=Math.exp(seconds*.24);
+
+ $('mult').textContent='x'+multiplier.toFixed(2);
+ drawGraph(multiplier);
+
+ bets.forEach(b=>{
+  if(b.collected)return;
+  const auto=b.panel.querySelector('.autocash').checked;
+  const target=+b.panel.querySelector('.target').value;
+  if(auto&&target>=1&&multiplier>=target){
+   collect(b);
+  }
+ });
+
+ if(multiplier>=crashPoint){
+  $('mult').textContent='CRASH';
+  finishRound();
+  return;
+ }
+
+ requestAnimationFrame(tick);
+}
+
+function collect(b){
+ if(!running||b.collected)return;
+ b.collected=true;
+ const win=Math.floor(b.amount*multiplier);
+ balance+=win;
+ updateBalance();
+
+ history.unshift({
+  round:roundNumber,
+  amount:b.amount,
+  multiplier:multiplier.toFixed(2),
+  win
+ });
+
+ message('برد: '+win+' امتیاز در ضریب '+multiplier.toFixed(2));
+}
+
+function finishRound(){
+ running=false;
+
+ bets.forEach(b=>{
+  if(!b.collected){
+   history.unshift({
+    round:roundNumber,
+    amount:b.amount,
+    multiplier:'Crash',
+    win:0
+   });
+  }
+ });
+
+ $('info').textContent=
+ 'دور '+roundNumber+' با ضریب '+crashPoint.toFixed(2)+' سقوط کرد.';
+
+ bets=[];
+ setTimeout(startRound,3000);
+}
+
+function drawGraph(v){
+ const c=$('chart');
+ const rect=c.getBoundingClientRect();
+ const dpr=devicePixelRatio||1;
+ c.width=rect.width*dpr;
+ c.height=rect.height*dpr;
+ const ctx=c.getContext('2d');
+ ctx.scale(dpr,dpr);
+ const w=rect.width,h=rect.height;
+
+ ctx.clearRect(0,0,w,h);
+ ctx.strokeStyle='#33265e';
+ ctx.lineWidth=1;
+
+ for(let i=1;i<4;i++){
+  ctx.beginPath();
+  ctx.moveTo(0,h*i/4);
+  ctx.lineTo(w,h*i/4);
+  ctx.stroke();
+ }
+
+ ctx.beginPath();
+ for(let i=0;i<=60;i++){
+  const x=i/60*w;
+  const y=h-12-(Math.pow(v,i/60)-1)/Math.max(v,1)*h*.8;
+  if(i===0)ctx.moveTo(x,y);
+  else ctx.lineTo(x,y);
+ }
+
+ ctx.strokeStyle='#7bbaff';
+ ctx.lineWidth=5;
+ ctx.shadowColor='#579bff';
+ ctx.shadowBlur=15;
+ ctx.stroke();
+ ctx.shadowBlur=0;
+}
+
+function showHistory(){
+ $('info').innerHTML='<b>تاریخچه بازی</b><br>'+
+ history.slice(0,15).map(h=>
+ 'دور '+h.round+' | شرط '+h.amount+' | '+h.multiplier+' | برد '+h.win
+ ).join('<br>')||'هنوز بازی انجام نشده';
+}
+
+function showTop(){
+ $('info').textContent='جدول برترین‌ها در نسخه آزمایشی فعال نیست.';
+}
+
+// اتصال TON Connect پس از تنظیم Manifest
+async function connectWallet(){
+ const manifest=location.origin+'/tonconnect-manifest.json';
+ try{
+  const {TonConnectUI}=await import(
+   'https://esm.sh/@tonconnect/ui@2.3.1'
+  );
+  const ui=new TonConnectUI({manifestUrl:manifest});
+  await ui.openModal();
+ }catch(e){
+  message('اتصال کیف پول انجام نشد. آدرس Manifest را بررسی کن.');
+ }
+}
+
+addPanel();
+addPanel();
+drawGraph(1);
+setTimeout(startRound,1500);
+</script>
+</body>
+</html>
